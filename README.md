@@ -201,7 +201,7 @@ roc_auc:    0.8382
 done on **F1**, not raw ROC-AUC (`SELECTION_METRIC` in `train.py`). Runs
 0–3 have higher ROC-AUC but only catch ~51% of actual churners
 (recall 0.51). Runs 4–5 use `sample_weight` to upweight the minority
-(churn) class — a real technique for the real ~3.5:1 class imbalance in
+(churn) class — a real technique for the real ~2.8:1 class imbalance in
 this dataset — trading some precision for recall 0.79. In a retention
 use case, a missed churner (false negative) usually costs more than an
 unnecessary retention offer (false positive), so the model that actually
@@ -304,6 +304,40 @@ tests/test_input_validation.py ..... (5)
 tests/test_prediction_sanity.py .... (4)
 tests/test_prediction_schema.py .... (4)
 ```
+
+---
+
+## Cloud deployment — AWS EKS (Fargate)
+
+This project was also deployed to a real AWS EKS cluster (Fargate, no
+managed EC2 nodes) to validate the Kubernetes manifests and autoscaling
+against a real cloud load balancer, not just `kind`/`minikube`.
+
+**What happened:** the Docker image was built and pushed to ECR, the
+cluster was provisioned with `eksctl` on Fargate, and the existing
+Deployment/Service/HPA manifests were applied largely unmodified. A plain
+`type: LoadBalancer` Service came up with zero healthy targets — EKS's
+in-tree load balancer controller only registers EC2 instances as targets,
+and Fargate pods aren't EC2 instances, so the Classic ELB it created had
+nothing to route to. Fixed by installing the AWS Load Balancer Controller
+(Helm, IRSA-bound service account) and switching the Service to NLB
+`target-type: ip` annotations, which route directly to pod IPs instead.
+
+**Real load test results** (Locust, against the live NLB endpoint):
+
+```
+peak load:     148 concurrent users
+throughput:    230 requests/sec
+failure rate:  0%
+p95 latency:   710ms
+HPA scaling:   3 -> 10 pods (CPU-triggered)
+```
+
+**Honesty note:** the cluster was torn down immediately after testing and
+verified (via AWS CLI) to leave no running resources — it is not left
+running as a standing service. This section documents a deployment that
+was built, tested, and validated live, not infrastructure currently
+serving traffic.
 
 ---
 
