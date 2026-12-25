@@ -288,6 +288,23 @@ curve. That overconfidence is disclosed here rather than smoothed over,
 since it's a real caveat on how much weight the optimal-threshold number
 above should be given.
 
+**A real methodological limitation, disclosed rather than hidden**: the
+optimal threshold (0.43) was chosen by sweeping thresholds on the *same*
+held-out test set that the reported net-benefit numbers are then evaluated
+on — and it's the same test set `train.py` already used to select the
+model itself on F1. That makes the "optimal" threshold and the +$709/1,000
+uplift figure partly in-sample: the threshold was picked to do well on
+exactly the data it's then scored against, which can overstate the real
+improvement. The methodologically clean fix is a three-way split (train /
+validation / test): pick both the model and the threshold on a validation
+set, then report final numbers only on a test set neither ever touched.
+This project doesn't do that today — the whole pipeline (`train.py`
+included) uses a single train/test split throughout — so the honest
+framing is: this is a real, reproducible number under a real cost model,
+not a padded one, but the specific "+$709" figure is best read as
+directionally correct and roughly the right order of magnitude, not as a
+rigorously out-of-sample estimate.
+
 ### Sample API responses (`/predict`)
 
 High-risk customer (2-month tenure, month-to-month contract, 6 support
