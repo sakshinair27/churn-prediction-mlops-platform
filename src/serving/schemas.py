@@ -80,3 +80,20 @@ class HealthResponse(BaseModel):
     status: str
     model_loaded: bool
     model_version: str
+    
+
+class Driver(BaseModel):
+    feature: str
+    shap_value: float
+    direction: Literal["increases", "decreases"]
+
+
+class ExplanationResponse(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    customer_id: Optional[str]
+    churn_probability: float
+    risk_tier: Literal["low", "medium", "high"]
+    top_drivers: List[Driver]
+    retention_brief: str
+    faithfulness: dict

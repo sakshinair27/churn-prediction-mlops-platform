@@ -37,6 +37,9 @@ jobs:
       - name: Train model on real customer data + log to MLflow
         run: python src/training/train.py --data-path data/customer_churn_real.csv --experiment-name customer-churn-prediction-real
 
+      - name: Check for metric regression against registered baseline
+        run: python src/training/check_metric_regression.py --metrics-path reports/training_metrics.json --baseline-path models/metrics_baseline.json --tolerance 0.02
+
       - name: Upload training artifacts
         uses: actions/upload-artifact@v4
         with:

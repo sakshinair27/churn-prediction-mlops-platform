@@ -1,0 +1,149 @@
+{
+  "profiles": [
+    {
+      "customer_id": "CUST-000123",
+      "label": "High-risk: new customer, flexible contract, heavy support use",
+      "features": {
+        "tenure_months": 2,
+        "contract_type": "Month-to-month",
+        "monthly_charges": 95.5,
+        "total_charges": 191.0,
+        "num_support_tickets": 6,
+        "has_tech_support": 0,
+        "has_online_security": 0,
+        "internet_service": "Fiber optic",
+        "payment_method": "Electronic check",
+        "paperless_billing": 1,
+        "senior_citizen": 0,
+        "partner": 0,
+        "dependents": 0,
+        "num_additional_services": 0,
+        "avg_monthly_usage_gb": 210.5
+      },
+      "churn_probability": 0.9103,
+      "risk_tier": "high",
+      "top_drivers": [
+        {
+          "feature": "contract_type = Month-to-month",
+          "raw_value": null,
+          "shap_value": 0.6588,
+          "direction": "increases"
+        },
+        {
+          "feature": "tenure_months",
+          "raw_value": 2,
+          "shap_value": 0.5116,
+          "direction": "increases"
+        },
+        {
+          "feature": "avg_monthly_usage_gb",
+          "raw_value": 210.5,
+          "shap_value": 0.2038,
+          "direction": "increases"
+        }
+      ]
+    },
+    {
+      "customer_id": "CUST-000789",
+      "label": "Medium-risk: month-to-month, but mitigated by tech support + a partner",
+      "features": {
+        "tenure_months": 8,
+        "contract_type": "Month-to-month",
+        "monthly_charges": 70.0,
+        "total_charges": 560.0,
+        "num_support_tickets": 2,
+        "has_tech_support": 1,
+        "has_online_security": 0,
+        "internet_service": "DSL",
+        "payment_method": "Mailed check",
+        "paperless_billing": 0,
+        "senior_citizen": 0,
+        "partner": 1,
+        "dependents": 0,
+        "num_additional_services": 2,
+        "avg_monthly_usage_gb": 100.0
+      },
+      "churn_probability": 0.3882,
+      "risk_tier": "medium",
+      "top_drivers": [
+        {
+          "feature": "contract_type = Month-to-month",
+          "raw_value": null,
+          "shap_value": 0.5652,
+          "direction": "increases"
+        },
+        {
+          "feature": "internet_service = Fiber optic",
+          "raw_value": null,
+          "shap_value": -0.4558,
+          "direction": "decreases"
+        },
+        {
+          "feature": "tenure_months",
+          "raw_value": 8,
+          "shap_value": 0.2594,
+          "direction": "increases"
+        }
+      ]
+    },
+    {
+      "customer_id": "CUST-000456",
+      "label": "Low-risk: long-tenured, two-year contract, fully supported",
+      "features": {
+        "tenure_months": 60,
+        "contract_type": "Two year",
+        "monthly_charges": 45.0,
+        "total_charges": 2700.0,
+        "num_support_tickets": 0,
+        "has_tech_support": 1,
+        "has_online_security": 1,
+        "internet_service": "DSL",
+        "payment_method": "Credit card (automatic)",
+        "paperless_billing": 0,
+        "senior_citizen": 0,
+        "partner": 1,
+        "dependents": 1,
+        "num_additional_services": 4,
+        "avg_monthly_usage_gb": 80.0
+      },
+      "churn_probability": 0.065,
+      "risk_tier": "low",
+      "top_drivers": [
+        {
+          "feature": "contract_type = Month-to-month",
+          "raw_value": null,
+          "shap_value": -1.0242,
+          "direction": "decreases"
+        },
+        {
+          "feature": "tenure_months",
+          "raw_value": 60,
+          "shap_value": -0.49,
+          "direction": "decreases"
+        },
+        {
+          "feature": "internet_service = Fiber optic",
+          "raw_value": null,
+          "shap_value": -0.162,
+          "direction": "decreases"
+        }
+      ]
+    }
+  ],
+  "drift": {
+    "dataset_drift_detected": false,
+    "severity": "warning",
+    "share_of_drifted_features": 0.4,
+    "number_of_drifted_features": 6,
+    "total_features_monitored": 15,
+    "recommended_action": "INVESTIGATE_AND_MONITOR: meaningful drift detected in a subset of features. Increase monitoring frequency, validate upstream data sources, and plan a retrain if drift persists over the next monitoring window."
+  },
+  "load_test": {
+    "peak_concurrent_users": 148,
+    "throughput_rps": 230,
+    "failure_rate_pct": 0,
+    "p95_latency_ms": 710,
+    "hpa_scaling": "3 -> 10 pods",
+    "note": "From a real Locust load test against a live AWS EKS (Fargate) deployment; the cluster was torn down after testing and is not currently running. See README 'Cloud deployment' section."
+  }
+}

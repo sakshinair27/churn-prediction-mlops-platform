@@ -1,0 +1,18 @@
+{
+  "customer_id": "CUST-TEST",
+  "tenure_months": 2,
+  "contract_type": "Month-to-month",
+  "monthly_charges": 95.5,
+  "total_charges": 191.0,
+  "num_support_tickets": 6,
+  "has_tech_support": 0,
+  "has_online_security": 0,
+  "internet_service": "Fiber optic",
+  "payment_method": "Electronic check",
+  "paperless_billing": 1,
+  "senior_citizen": 0,
+  "partner": 0,
+  "dependents": 0,
+  "num_additional_services": 0,
+  "avg_monthly_usage_gb": 210.5
+}

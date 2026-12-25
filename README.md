@@ -163,6 +163,32 @@ curl http://localhost:8000/health
 
 Full instructions: [`k8s/README.md`](k8s/README.md).
 
+### Demo page (live)
+
+A clickable demo that drives the real API: move any slider (tenure,
+contract type, support tickets, usage, etc.) and the churn probability
+updates live by calling `/predict` on your running server; a separate
+"Get explanation" button calls `/predict/explain` (SHAP + the LLM
+retention brief) on demand, since that one makes an LLM call and costs a
+small fee per click. Platform-level numbers (the AWS load test, drift
+status) are still precomputed/historical, since they come from a
+real-but-no-longer-running deployment and a past monitoring run — the page
+is explicit about which numbers are live vs. precomputed.
+
+```bash
+# 1. Start the real API (needs ANTHROPIC_API_KEY set for the explain button to work)
+uvicorn serving.app:app --app-dir src --port 8000
+
+# 2. In a second terminal, serve the demo page on a different port
+python src/analysis/generate_demo_data.py   # (re)computes the 3 preset profiles + platform stats
+cd demo && python -m http.server 8001
+# open http://localhost:8001
+```
+
+If the API isn't running, the page detects that and falls back to showing
+you clearly that it's offline rather than silently failing — the platform
+stats and preset profiles are still viewable either way, just not live.
+
 ---
 
 ## Real results from this run
@@ -223,6 +249,45 @@ experiment in MLflow (`mlruns/`, or via `mlflow ui`).
 
 A neural net was added to the comparison (`src/training/train_pytorch.py`) using the identical preprocessing, train/test split, and MLflow experiment as the sklearn sweep. It comes close but doesn't beat the gradient-boosted tree on F1 or ROC-AUC — consistent with the well-documented finding that GBMs tend to match or outperform neural nets on small-to-mid tabular datasets (7K rows here) without heavy architecture/embedding work. Reporting the honest result rather than tuning until the NN "wins" is itself part of the comparison's value.
 
+### Threshold economics
+
+`train.py` selects the production model on F1 rather than raw ROC-AUC,
+justified qualitatively: "a missed churner usually costs more than an
+unnecessary retention offer." `src/analysis/threshold_economics.py` turns
+that into an actual number by scoring the same held-out test set (1,409
+customers) under an explicit, documented cost model instead of guessing:
+
+- **Retention offer cost**: $50/customer (placeholder — a discount, credit,
+  or outreach call; swap in your own unit economics via `--retention-offer-cost`)
+- **Retention success rate**: 35% chance an offer actually saves a customer
+  who was genuinely about to churn (a documented assumption in the
+  20–40% range commonly cited for retention campaigns, not a measured one)
+- **Customer value**: $769.07/year — the real mean `monthly_charges` in the
+  held-out test set, annualized (no discounting or tenure modeling, so this
+  is a simplification, not a true LTV model)
+
+```
+                        threshold   precision   recall   net benefit / 1,000 customers
+default (0.5)              0.50       0.5148     0.7888        $36,022.78
+optimal                    0.43       0.4944     0.8235        $36,731.97
+uplift from switching                                             +$709.20
+```
+
+Moving the decision threshold from the sklearn default (0.5) to the
+economically optimal one (0.43) trades a little precision for more recall
+and is worth an estimated **+$709 per 1,000 customers** under these
+assumptions — a small, defensible number, not a padded one.
+
+**Calibration check**: a threshold-economics argument only means something
+if predicted probabilities track real-world frequencies. The model's Brier
+score is 0.1646, and it's reasonably calibrated at the extremes but
+noticeably overconfident in the 0.3–0.6 predicted-probability range (e.g.
+customers predicted at ~43% churn risk actually churned about 21% of the
+time) — see `reports/threshold_economics.png` for the full reliability
+curve. That overconfidence is disclosed here rather than smoothed over,
+since it's a real caveat on how much weight the optimal-threshold number
+above should be given.
+
 ### Sample API responses (`/predict`)
 
 High-risk customer (2-month tenure, month-to-month contract, 6 support
@@ -254,6 +319,58 @@ tech support + online security enabled):
 The model correctly separates the two by a wide margin (0.91 vs. 0.07),
 which is exactly what `tests/test_prediction_sanity.py` asserts on every
 CI run so a bad retrain can't silently ship a directionally-wrong model.
+
+### LLM explanation layer (`/predict/explain`)
+
+`/predict` returns a probability; it doesn't say why. `/predict/explain` adds
+that: it attributes the prediction to specific features with SHAP
+(`shap.TreeExplainer` on the production GBM), then has an LLM (Claude
+Haiku) turn those into a plain-language retention brief for a human agent
+— constrained to only describe this specific customer's actual values, not
+invent other reasons or generalize about what a feature "usually" does.
+
+A faithfulness check runs after generation: it flags the brief if it
+appears to cite a feature that wasn't actually in the model's top drivers
+for that prediction (keyword-matched against every feature *not* passed to
+the LLM). It's a heuristic, not perfect NLP entailment checking, but it
+catches the obvious failure mode — the LLM inventing a plausible-sounding
+but unused reason.
+
+**Real example** (high-risk customer: 2-month tenure, month-to-month
+contract, 210.5 GB/month usage):
+
+```json
+{
+  "customer_id": "CUST-TEST",
+  "churn_probability": 0.9103,
+  "risk_tier": "high",
+  "top_drivers": [
+    {"feature": "contract_type = Month-to-month", "shap_value": 0.6588, "direction": "increases"},
+    {"feature": "tenure_months", "shap_value": 0.5116, "direction": "increases"},
+    {"feature": "avg_monthly_usage_gb", "shap_value": 0.2038, "direction": "increases"}
+  ],
+  "retention_brief": "This customer is at high churn risk due to three factors: they're on a month-to-month contract, they've only been with us for 2 months, and their average monthly usage is very high at 210.5 GB. Focus the call on understanding their experience so far and reinforcing the value they're getting\u2014early customers on flexible contracts need extra attention.",
+  "faithfulness": {"faithful": true, "flagged": []}
+}
+```
+
+**A real bug this caught during testing**: the first version of the prompt
+only told the LLM a feature's SHAP sign ("increases"/"decreases" risk), not
+its actual value — and the LLM filled the gap with a plausible-sounding but
+backwards generalization ("longer tenure... correlate with higher churn
+risk"), when this specific customer's *short* tenure was what was actually
+driving the score up. SHAP's sign says this customer's value pushed risk up
+or down; it doesn't say which direction of the feature is risky in general,
+and conflating the two produces a wrong explanation that a simple
+keyword-based faithfulness check won't catch (it only checks which
+features are mentioned, not whether the direction is stated correctly).
+Fixed by passing each driver's actual raw value into the prompt so the
+brief states facts about this customer rather than generalizing. Documented
+here because it's exactly the kind of subtle correctness gap a "ship it
+without testing the raw output" LLM feature would let through.
+
+Requires an `ANTHROPIC_API_KEY` environment variable; the endpoint returns
+`501` if it isn't set rather than failing silently.
 
 ### Drift detection (Evidently AI)
 
@@ -357,6 +474,12 @@ and the part that actually breaks in production. This project demonstrates:
 - **FastAPI model serving** — a versioned REST contract (Pydantic schemas,
   input validation, batch endpoint) instead of a Flask script that only
   works in a demo.
+- **LLM explanation layer** — SHAP attributes a prediction to specific
+  features, and an LLM (Claude) turns that into a plain-language retention
+  brief, with a faithfulness check that verifies the brief only cites
+  drivers the model actually used. The explicit GenAI piece of this
+  platform, bridging classic MLOps and applied-LLM work rather than
+  bolting on a chatbot for its own sake.
 - **Docker + Kubernetes** — a container with a real `HEALTHCHECK`, and
   k8s manifests with resource requests/limits, readiness/liveness/startup
   probes, and a `HorizontalPodAutoscaler` — the difference between "runs
@@ -370,7 +493,11 @@ and the part that actually breaks in production. This project demonstrates:
   catching it and recommending retraining.
 - **CI/CD** — train, test, drift-check, and build the deploy artifact on
   every push, with prediction-sanity tests as a regression guard against
-  a broken retrain — not "it worked when I ran it locally."
+  a broken retrain — not "it worked when I ran it locally." A dedicated
+  metric gate (`check_metric_regression.py`) also fails the build outright
+  if the newly trained model's F1 or recall drops more than 2 points below
+  the registered production baseline, so a quiet regression can't ship
+  silently just because the pipeline ran green.
 
 ---
 

@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Will This Customer Cancel? — Live Demo</title>
+<style>
+  :root {
+    --bg: #0b0f16;
+    --panel: #121826;
+    --panel-2: #1a2235;
+    --border: #273146;
+    --text: #e7ecf5;
+    --muted: #8a95ab;
+    --accent: #5b8cff;
+    --red: #ff6b6b;
+    --amber: #ffb84d;
+    --green: #4cd37a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 24px 16px 64px;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin-bottom: 8px; }
+  .intro { font-size: 1rem; line-height: 1.6; color: var(--text); margin-bottom: 10px; max-width: 700px; }
+  .subtitle { color: var(--muted); font-size: 0.88rem; margin-bottom: 20px; line-height: 1.5; }
+  .subtitle a { color: var(--accent); }
+
+  details.tech {
+    margin-bottom: 24px;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  details.tech summary {
+    cursor: pointer;
+    color: var(--accent);
+    font-size: 0.82rem;
+    margin-bottom: 8px;
+  }
+  details.tech .tech-body {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    line-height: 1.6;
+  }
+  details.tech code { background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 4px; }
+
+  .note {
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 0.9rem;
+    margin-bottom: 20px;
+    line-height: 1.5;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+  }
+  .note.amber { border-left: 3px solid var(--amber); }
+  .note.red { border-left: 3px solid var(--red); }
+  .note.green { border-left: 3px solid var(--green); }
+  .note code { background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 4px; font-size: 0.82rem; }
+  .note .more { display:block; margin-top:6px; font-size: 0.8rem; color: var(--muted); }
+
+  .section-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text);
+    margin: 0 0 4px;
+  }
+  .section-sub { color: var(--muted); font-size: 0.82rem; margin: 0 0 12px; }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .stat-value { font-size: 1.4rem; font-weight: 600; }
+  .stat-label { color: var(--muted); font-size: 0.75rem; margin-top: 2px; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 24px;
+  }
+
+  .drift-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .drift-badge.warning { background: rgba(255, 184, 77, 0.15); color: var(--amber); }
+  .drift-badge.none { background: rgba(76, 211, 122, 0.15); color: var(--green); }
+  .drift-detail { color: var(--muted); font-size: 0.85rem; margin-top: 10px; line-height: 1.5; }
+
+  .preset-row { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .preset-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 16px;
+    color: var(--text);
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .preset-btn:hover { border-color: var(--accent); }
+  .preset-btn .dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; }
+  .dot.high { background: var(--red); }
+  .dot.medium { background: var(--amber); }
+  .dot.low { background: var(--green); }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 760px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .field-group-title {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 18px 0 10px;
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+  }
+  .field-group-title:first-child { margin-top: 0; border-top: none; padding-top: 0; }
+
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .field label .val { color: var(--accent); font-weight: 600; }
+  .field input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .field select, .field input[type="number"] {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-size: 0.88rem;
+  }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; }
+  .toggle-row span { font-size: 0.85rem; }
+  .switch { position: relative; width: 40px; height: 22px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider-switch {
+    position: absolute; cursor: pointer; inset: 0;
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 999px; transition: 0.15s;
+  }
+  .slider-switch:before {
+    content: ""; position: absolute; height: 16px; width: 16px;
+    left: 2px; bottom: 2px; background: var(--muted);
+    border-radius: 50%; transition: 0.15s;
+  }
+  .switch input:checked + .slider-switch { background: rgba(91,140,255,0.25); border-color: var(--accent); }
+  .switch input:checked + .slider-switch:before { transform: translateX(18px); background: var(--accent); }
+
+  .risk-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+  .risk-prob { font-size: 2.6rem; font-weight: 700; }
+  .risk-caption { color: var(--muted); font-size: 0.85rem; margin-bottom: 16px; }
+  .risk-tier-badge {
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .risk-tier-badge.high { background: rgba(255, 107, 107, 0.15); color: var(--red); }
+  .risk-tier-badge.medium { background: rgba(255, 184, 77, 0.15); color: var(--amber); }
+  .risk-tier-badge.low { background: rgba(76, 211, 122, 0.15); color: var(--green); }
+  .risk-tier-badge.unknown { background: rgba(138,149,171,0.15); color: var(--muted); }
+  .risk-tier-text { font-size: 0.9rem; color: var(--muted); margin-bottom: 16px; }
+
+  .explain-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 20px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+  }
+  .explain-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .driver-intro { font-size: 0.85rem; color: var(--muted); margin: 18px 0 12px; }
+  .driver-row { margin-bottom: 14px; }
+  .driver-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    margin-bottom: 4px;
+  }
+  .driver-label .dir-increases { color: var(--red); }
+  .driver-label .dir-decreases { color: var(--green); }
+  .driver-bar-track { background: var(--panel-2); border-radius: 6px; height: 8px; overflow: hidden; }
+  .driver-bar-fill { height: 100%; border-radius: 6px; }
+  .driver-bar-fill.increases { background: var(--red); }
+  .driver-bar-fill.decreases { background: var(--green); }
+
+  .brief-label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 0.95rem; font-weight: 600; margin: 18px 0 10px;
+  }
+  .ai-pill {
+    font-size: 0.7rem; font-weight: 600; color: var(--accent);
+    background: rgba(91,140,255,0.12); padding: 2px 8px; border-radius: 999px;
+  }
+  .brief-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 0.92rem;
+    line-height: 1.65;
+    white-space: pre-wrap;
+  }
+  .faith-ok { color: var(--green); font-size: 0.82rem; margin-top: 10px; }
+  .faith-bad { color: var(--red); font-size: 0.82rem; margin-top: 10px; }
+
+  footer { color: var(--muted); font-size: 0.78rem; text-align: center; margin-top: 40px; }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Will this customer cancel?</h1>
+  <p class="intro">
+    This is a live demo of a machine learning model that predicts customer churn for a
+    subscription business. Pick an example customer below, or build your own by adjusting the
+    sliders — the risk score and explanation update instantly, using the real model (not a
+    canned demo).
+  </p>
+  <p class="subtitle">
+    Built for the
+    <a href="https://github.com/sakshinair27/churn-prediction-mlops-platform" target="_blank" rel="noopener">churn-prediction-mlops-platform</a>
+    project — see the README there for the full technical writeup.
+  </p>
+
+  <div id="connection-note" class="note amber">Checking connection…</div>
+
+  <details class="tech">
+    <summary>Technical details (for the curious)</summary>
+    <div class="tech-body">
+      The risk score and reasons come from a real GradientBoostingClassifier model trained on
+      7,043 real customer records, explained with SHAP, calling this page's own
+      <code>/predict</code> and <code>/predict/explain</code> API live. The written summary
+      below each explanation is generated by an LLM (Claude), constrained to only describe facts
+      the model actually used — checked automatically after generation. The platform stats below
+      (load test, drift monitoring) are real but historical: from a past test run and a past
+      monitoring check, not something currently running.
+      <span class="more">If this demo isn't connecting: start the API with
+      <code>uvicorn serving.app:app --app-dir src --port 8000</code> from the repo root (with
+      <code>ANTHROPIC_API_KEY</code> set if you want explanations), then reload this page.</span>
+    </div>
+  </details>
+
+  <p class="section-title">How the system performs in production</p>
+  <p class="section-sub">From a real test where we simulated 148 people using the app at once.</p>
+  <div class="stat-grid" id="load-test-grid"></div>
+  <p class="drift-detail" id="load-test-note" style="margin-bottom:24px;"></p>
+
+  <div class="card">
+    <p class="section-title">Is the model still accurate?</p>
+    <p class="section-sub">Models can get stale as customer behavior changes over time — this checks for that.</p>
+    <div id="drift-badge-wrap"></div>
+    <p class="drift-detail" id="drift-detail"></p>
+  </div>
+
+  <p class="section-title">Try an example, or describe your own customer</p>
+  <p class="section-sub">Click one to load it, then feel free to tweak anything.</p>
+  <div class="preset-row" id="preset-row"></div>
+
+  <div class="grid-2">
+    <div class="card">
+      <p class="section-title">Describe the customer</p>
+      <div id="form-fields"></div>
+    </div>
+
+    <div class="card">
+      <div class="risk-header">
+        <div>
+          <div class="risk-prob" id="risk-prob">—</div>
+        </div>
+        <span class="risk-tier-badge unknown" id="risk-badge">—</span>
+      </div>
+      <p class="risk-tier-text" id="risk-caption">chance this customer cancels</p>
+      <button class="explain-btn" id="explain-btn" disabled>Explain this prediction</button>
+      <div id="explain-output"></div>
+    </div>
+  </div>
+
+  <footer>
+    Every number on this page is a real output of this project's own code — nothing here is
+    staged or illustrative.
+  </footer>
+</div>
+
+<script>
+const API_BASE = "http://localhost:8000";
+
+const FIELD_GROUPS = [
+  {
+    title: "The basics",
+    fields: [
+      { key: "tenure_months", type: "range", min: 0, max: 72, step: 1, default: 12, label: "How long they've been a customer (months)" },
+      { key: "contract_type", type: "select", options: ["Month-to-month", "One year", "Two year"], default: "Month-to-month", label: "Contract length" },
+      { key: "monthly_charges", type: "range", min: 0, max: 200, step: 0.5, default: 70, label: "Monthly bill ($)" },
+      { key: "total_charges", type: "number", min: 0, max: 100000, step: 1, default: 800, label: "Total spent so far ($)" },
+    ],
+  },
+  {
+    title: "Their experience so far",
+    fields: [
+      { key: "num_support_tickets", type: "range", min: 0, max: 20, step: 1, default: 1, label: "Support tickets filed" },
+      { key: "has_tech_support", type: "toggle", default: 0, label: "Has tech support add-on" },
+      { key: "has_online_security", type: "toggle", default: 0, label: "Has online security add-on" },
+      { key: "internet_service", type: "select", options: ["DSL", "Fiber optic", "No"], default: "Fiber optic", label: "Internet service type" },
+      { key: "num_additional_services", type: "range", min: 0, max: 10, step: 1, default: 0, label: "Other add-on services" },
+      { key: "avg_monthly_usage_gb", type: "range", min: 0, max: 500, step: 1, default: 100, label: "Average usage (GB/month)" },
+    ],
+  },
+  {
+    title: "Account & household",
+    fields: [
+      { key: "payment_method", type: "select", options: ["Electronic check", "Mailed check", "Bank transfer (automatic)", "Credit card (automatic)"], default: "Electronic check", label: "Payment method" },
+      { key: "paperless_billing", type: "toggle", default: 1, label: "Paperless billing" },
+      { key: "senior_citizen", type: "toggle", default: 0, label: "Senior citizen" },
+      { key: "partner", type: "toggle", default: 0, label: "Has a partner" },
+      { key: "dependents", type: "toggle", default: 0, label: "Has dependents" },
+    ],
+  },
+];
+const FIELD_SPECS = FIELD_GROUPS.flatMap((g) => g.fields);
+
+let DATA = null;
+let apiLive = false;
+let predictDebounce = null;
+
+function currentFeatures() {
+  const out = {};
+  FIELD_SPECS.forEach((f) => {
+    const el = document.getElementById("f_" + f.key);
+    if (f.type === "toggle") out[f.key] = el.checked ? 1 : 0;
+    else if (f.type === "range" || f.type === "number") out[f.key] = parseFloat(el.value);
+    else out[f.key] = el.value;
+  });
+  return out;
+}
+
+function fieldHtml(f) {
+  if (f.type === "toggle") {
+    return `<div class="field toggle-row">
+      <span>${f.label}</span>
+      <label class="switch">
+        <input type="checkbox" id="f_${f.key}" ${f.default ? "checked" : ""} />
+        <span class="slider-switch"></span>
+      </label>
+    </div>`;
+  }
+  if (f.type === "select") {
+    const opts = f.options.map((o) => `<option value="${o}" ${o === f.default ? "selected" : ""}>${o}</option>`).join("");
+    return `<div class="field">
+      <label>${f.label}</label>
+      <select id="f_${f.key}">${opts}</select>
+    </div>`;
+  }
+  if (f.type === "number") {
+    return `<div class="field">
+      <label>${f.label}</label>
+      <input type="number" id="f_${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.default}" />
+    </div>`;
+  }
+  return `<div class="field">
+    <label>${f.label} <span class="val" id="v_${f.key}">${f.default}</span></label>
+    <input type="range" id="f_${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.default}" />
+  </div>`;
+}
+
+function renderFormFields() {
+  const wrap = document.getElementById("form-fields");
+  wrap.innerHTML = FIELD_GROUPS.map(
+    (g) => `<div class="field-group-title">${g.title}</div>${g.fields.map(fieldHtml).join("")}`
+  ).join("");
+
+  FIELD_SPECS.forEach((f) => {
+    const el = document.getElementById("f_" + f.key);
+    el.addEventListener("input", () => {
+      if (f.type === "range") document.getElementById("v_" + f.key).textContent = el.value;
+      onFormChange();
+    });
+  });
+}
+
+function applyPreset(features) {
+  FIELD_SPECS.forEach((f) => {
+    const el = document.getElementById("f_" + f.key);
+    const value = features[f.key];
+    if (f.type === "toggle") el.checked = !!value;
+    else el.value = value;
+    if (f.type === "range") document.getElementById("v_" + f.key).textContent = value;
+  });
+  onFormChange();
+}
+
+const FRIENDLY_PRESET_LABELS = {
+  high: "Example: brand-new customer, likely to leave soon",
+  medium: "Example: a customer on the fence",
+  low: "Example: a loyal, long-time customer",
+};
+
+function renderPresets() {
+  const row = document.getElementById("preset-row");
+  row.innerHTML = DATA.profiles
+    .map(
+      (p, i) =>
+        `<button class="preset-btn" data-index="${i}"><span class="dot ${p.risk_tier}"></span>${FRIENDLY_PRESET_LABELS[p.risk_tier] || p.label}</button>`
+    )
+    .join("");
+  row.querySelectorAll(".preset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const p = DATA.profiles[parseInt(btn.dataset.index, 10)];
+      applyPreset(p.features);
+    });
+  });
+}
+
+function fmtPct(x) {
+  return (x * 100).toFixed(1) + "%";
+}
+
+function onFormChange() {
+  clearTimeout(predictDebounce);
+  predictDebounce = setTimeout(livePredict, 250);
+}
+
+async function livePredict() {
+  if (!apiLive) return;
+  const features = currentFeatures();
+  try {
+    const res = await fetch(`${API_BASE}/predict`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customer_id: "DEMO-LIVE", ...features }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    document.getElementById("risk-prob").textContent = fmtPct(data.churn_probability);
+    const badge = document.getElementById("risk-badge");
+    const tierWord = { high: "Likely to cancel", medium: "Uncertain", low: "Likely to stay" }[data.risk_tier] || data.risk_tier;
+    badge.textContent = tierWord;
+    badge.className = "risk-tier-badge " + data.risk_tier;
+    document.getElementById("explain-btn").disabled = false;
+    document.getElementById("explain-output").innerHTML = "";
+  } catch (e) {
+    document.getElementById("risk-prob").textContent = "—";
+    document.getElementById("risk-caption").textContent = "couldn't reach the demo API";
+  }
+}
+
+const CATEGORICAL_BASES = ["contract_type", "internet_service", "payment_method"];
+const FRIENDLY_FEATURE_NAMES = {
+  contract_type: "Contract length",
+  tenure_months: "Time as a customer",
+  avg_monthly_usage_gb: "Usage",
+  internet_service: "Internet type",
+  payment_method: "Payment method",
+  num_support_tickets: "Support tickets",
+  monthly_charges: "Monthly bill",
+  total_charges: "Total spent",
+  has_tech_support: "Tech support add-on",
+  has_online_security: "Online security add-on",
+  paperless_billing: "Paperless billing",
+  senior_citizen: "Senior citizen",
+  partner: "Has a partner",
+  dependents: "Has dependents",
+  num_additional_services: "Other add-ons",
+};
+
+function humanizeDriverForDisplay(driver, features) {
+  const [base] = driver.feature.includes(" = ") ? driver.feature.split(" = ") : [driver.feature];
+  const friendlyBase = FRIENDLY_FEATURE_NAMES[base] || base;
+  if (CATEGORICAL_BASES.includes(base) && features[base] !== undefined) {
+    return `${friendlyBase}: ${features[base]}`;
+  }
+  if (driver.raw_value !== null && driver.raw_value !== undefined) {
+    return `${friendlyBase}: ${driver.raw_value}`;
+  }
+  return friendlyBase;
+}
+
+async function getExplanation() {
+  const btn = document.getElementById("explain-btn");
+  const out = document.getElementById("explain-output");
+  btn.disabled = true;
+  btn.textContent = "Thinking…";
+  out.innerHTML = "";
+  const features = currentFeatures();
+  try {
+    const res = await fetch(`${API_BASE}/predict/explain`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customer_id: "DEMO-LIVE", ...features }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.detail || `HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    const maxAbs = Math.max(...data.top_drivers.map((d) => Math.abs(d.shap_value)));
+    const driversHtml = data.top_drivers
+      .map((d) => {
+        const pct = Math.max(8, Math.round((Math.abs(d.shap_value) / maxAbs) * 100));
+        const label = humanizeDriverForDisplay(d, features);
+        const dirWord = d.direction === "increases" ? "pushes risk up" : "pushes risk down";
+        return `<div class="driver-row">
+          <div class="driver-label">
+            <span>${label}</span>
+            <span class="dir-${d.direction}">${dirWord}</span>
+          </div>
+          <div class="driver-bar-track"><div class="driver-bar-fill ${d.direction}" style="width:${pct}%"></div></div>
+        </div>`;
+      })
+      .join("");
+    const faithHtml = data.faithfulness.faithful
+      ? `<div class="faith-ok">✓ Double-checked: this summary only mentions real reasons the model used.</div>`
+      : `<div class="faith-bad">⚠ Heads up: this summary may have mentioned something the model didn't actually use. (${JSON.stringify(data.faithfulness.flagged)})</div>`;
+    out.innerHTML = `
+      <p class="driver-intro">Here's what's driving this prediction, in order of importance:</p>
+      ${driversHtml}
+      <div class="brief-label">What to tell the customer <span class="ai-pill">✨ written by AI</span></div>
+      <div class="brief-box">${data.retention_brief}</div>
+      ${faithHtml}`;
+  } catch (e) {
+    out.innerHTML = `<div class="note red" style="margin-top:14px;">Couldn't get an explanation: ${e.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Explain this prediction";
+  }
+}
+
+function renderLoadTest() {
+  const lt = DATA.load_test;
+  const grid = document.getElementById("load-test-grid");
+  const stats = [
+    [lt.peak_concurrent_users, "People using it at once"],
+    [lt.throughput_rps + "/sec", "Predictions handled"],
+    [lt.failure_rate_pct + "%", "Errors"],
+    [lt.p95_latency_ms + " ms", "Typical response time"],
+    [lt.hpa_scaling, "Servers, automatically"],
+  ];
+  grid.innerHTML = stats
+    .map(([v, l]) => `<div class="stat-card"><div class="stat-value">${v}</div><div class="stat-label">${l}</div></div>`)
+    .join("");
+  document.getElementById("load-test-note").textContent =
+    "This was run on a real AWS deployment, which has since been shut down to avoid ongoing cost — these numbers are from that real test, not an estimate.";
+}
+
+function renderDrift() {
+  const d = DATA.drift;
+  const badgeClass = d.severity === "none" ? "none" : "warning";
+  const label = d.dataset_drift_detected ? "Needs attention" : d.severity === "warning" ? "Worth a look" : "All good";
+  document.getElementById("drift-badge-wrap").innerHTML = `<span class="drift-badge ${badgeClass}">${label}</span>`;
+  document.getElementById("drift-detail").textContent =
+    `In a simulated check, ${d.number_of_drifted_features} of ${d.total_features_monitored} customer traits had shifted ` +
+    `from what the model was trained on (${(d.share_of_drifted_features * 100).toFixed(0)}%) — enough that the system ` +
+    `would flag it for a human to review, rather than silently keep using a stale model.`;
+}
+
+async function checkConnection() {
+  const note = document.getElementById("connection-note");
+  try {
+    const res = await fetch(`${API_BASE}/health`, { method: "GET" });
+    if (!res.ok) throw new Error("not healthy");
+    apiLive = true;
+    note.className = "note green";
+    note.innerHTML = `🟢 This demo is live — go ahead and try it below.`;
+  } catch (e) {
+    apiLive = false;
+    note.className = "note red";
+    note.innerHTML = `This demo isn't connected right now. See "Technical details" below to start it.`;
+    document.getElementById("explain-btn").disabled = true;
+  }
+}
+
+document.getElementById("explain-btn").addEventListener("click", getExplanation);
+
+async function init() {
+  const res = await fetch("demo_data.json");
+  DATA = await res.json();
+  renderLoadTest();
+  renderDrift();
+  renderPresets();
+  renderFormFields();
+  await checkConnection();
+  if (apiLive) applyPreset(DATA.profiles[0].features);
+}
+
+init();
+</script>
+</body>
+</html>

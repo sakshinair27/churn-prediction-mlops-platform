@@ -1,0 +1,72 @@
+{
+  "assumptions": {
+    "retention_offer_cost_usd": 50.0,
+    "retention_success_rate": 0.35,
+    "customer_annual_value_usd": 769.07,
+    "customer_annual_value_basis": "mean monthly_charges in the held-out test set, annualized (x12); no discounting or tenure modeling",
+    "test_set_size": 1409
+  },
+  "default_threshold_0_5": {
+    "threshold": 0.5,
+    "precision": 0.5148,
+    "recall": 0.7888,
+    "net_benefit_on_test_set_usd": 50756.09,
+    "expected_savings_per_1000_customers_usd": 36022.78
+  },
+  "optimal_threshold": {
+    "threshold": 0.43,
+    "precision": 0.4944,
+    "recall": 0.8235,
+    "net_benefit_on_test_set_usd": 51755.35,
+    "expected_savings_per_1000_customers_usd": 36731.97
+  },
+  "uplift_from_switching_to_optimal_threshold": {
+    "expected_savings_per_1000_customers_usd": 709.2
+  },
+  "calibration": {
+    "brier_score": 0.1646,
+    "bins": [
+      {
+        "mean_predicted": 0.0341,
+        "observed_rate": 0.0071
+      },
+      {
+        "mean_predicted": 0.0586,
+        "observed_rate": 0.0213
+      },
+      {
+        "mean_predicted": 0.0976,
+        "observed_rate": 0.0355
+      },
+      {
+        "mean_predicted": 0.1771,
+        "observed_rate": 0.1277
+      },
+      {
+        "mean_predicted": 0.2962,
+        "observed_rate": 0.2057
+      },
+      {
+        "mean_predicted": 0.4312,
+        "observed_rate": 0.2071
+      },
+      {
+        "mean_predicted": 0.5715,
+        "observed_rate": 0.305
+      },
+      {
+        "mean_predicted": 0.6833,
+        "observed_rate": 0.4326
+      },
+      {
+        "mean_predicted": 0.7883,
+        "observed_rate": 0.5674
+      },
+      {
+        "mean_predicted": 0.8819,
+        "observed_rate": 0.7447
+      }
+    ]
+  },
+  "figure": "reports/threshold_economics.png"
+}

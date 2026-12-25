@@ -20,6 +20,7 @@ from contextlib import asynccontextmanager
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
@@ -30,6 +31,9 @@ from serving.schemas import (
     HealthResponse,
     PredictionResponse,
 )
+
+from serving.explain import check_faithfulness, generate_retention_brief, get_top_drivers
+from serving.schemas import ExplanationResponse
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("churn-serving")
@@ -121,6 +125,19 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Allows the static demo page (served on a different local port by
+# `python -m http.server`) to call this API from the browser. Scoped to
+# localhost dev ports only -- not a production CORS policy.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:8001",
+        "http://127.0.0.1:8001",
+    ],
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
+
 
 def _to_dataframe(customer: CustomerFeatures) -> pd.DataFrame:
     row = customer.model_dump(exclude={"customer_id"})
@@ -203,7 +220,34 @@ async def predict_batch(request: BatchPredictionRequest):
         logger.exception("Batch prediction failed")
         raise HTTPException(status_code=500, detail=f"Batch prediction failed: {e}")
 
+@app.post("/predict/explain", response_model=ExplanationResponse, tags=["inference"])
+async def predict_explain(customer: CustomerFeatures):
+    if not MODEL_STATE["loaded"]:
+        raise HTTPException(status_code=503, detail="Model not loaded")
+    if "ANTHROPIC_API_KEY" not in os.environ:
+        raise HTTPException(status_code=501, detail="ANTHROPIC_API_KEY not configured")
+    try:
+        df = _to_dataframe(customer)
+        pipeline = MODEL_STATE["pipeline"]
+        proba = float(pipeline.predict_proba(df)[:, 1][0])
+        tier = _risk_tier(proba)
 
+        drivers = get_top_drivers(pipeline, df, top_k=3)
+        brief = generate_retention_brief(customer.customer_id, proba, drivers)
+        faithfulness = check_faithfulness(brief, drivers)
+
+        return ExplanationResponse(
+            customer_id=customer.customer_id,
+            churn_probability=round(proba, 4),
+            risk_tier=tier,
+            top_drivers=drivers,
+            retention_brief=brief,
+            faithfulness=faithfulness,
+        )
+    except Exception as e:
+        logger.exception("Explanation failed")
+        raise HTTPException(status_code=500, detail=f"Explanation failed: {e}")
+        
 @app.get("/", tags=["ops"])
 async def root():
     return {
